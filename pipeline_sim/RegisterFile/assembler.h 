@@ -1,0 +1,35 @@
+#pragma once
+#include "instruction.h"
+#include <vector>
+#include <string>
+#include <unordered_map>
+
+// Simple assembler for our RISC-like ISA.
+// Translates assembly text → Instruction objects + binary words.
+
+class Assembler {
+public:
+    struct Program {
+        std::vector<Instruction>  instructions;   // decoded instructions
+        std::vector<uint32_t>     binary;          // encoded (for InstructionMemory)
+    };
+
+    Program assemble(const std::string& source);
+
+private:
+    std::unordered_map<std::string, uint32_t> labels_;
+    std::vector<std::string> lines_;
+    int pass_ = 0;
+
+    void firstPass(const std::vector<std::string>& lines);
+    Instruction parseLine(const std::string& line, uint32_t pc);
+
+    int  regNum(const std::string& s);
+    int32_t parseInt(const std::string& s);
+    Opcode  strToOpcode(const std::string& s);
+    uint32_t encode(const Instruction& instr);
+
+    std::string trim(const std::string& s);
+    std::vector<std::string> split(const std::string& s, char delim);
+    std::string stripComment(const std::string& s);
+};

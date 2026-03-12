@@ -1,0 +1,53 @@
+#pragma once
+#include <vector>
+#include <cstdint>
+#include <stdexcept>
+
+// ── Instruction Memory (read-only) ───────────────────────────────────────────
+class InstructionMemory {
+public:
+    explicit InstructionMemory(std::vector<uint32_t> words)
+        : words_(std::move(words)) {}
+
+    uint32_t fetch(uint32_t byte_addr) const {
+        uint32_t idx = byte_addr / 4;
+        if (idx >= words_.size())
+            throw std::out_of_range("PC out of instruction memory range: " + std::to_string(byte_addr));
+        return words_[idx];
+    }
+
+    size_t size() const { return words_.size(); }
+
+private:
+    std::vector<uint32_t> words_;
+};
+
+// ── Data Memory (read/write, word-addressed) ──────────────────────────────────
+class DataMemory {
+public:
+    static constexpr size_t SIZE_WORDS = 1024;   // 4 KB
+
+    DataMemory() : mem_(SIZE_WORDS, 0) {}
+
+    int32_t load(uint32_t byte_addr) const {
+        uint32_t idx = byte_addr / 4;
+        if (idx >= mem_.size())
+            throw std::out_of_range("Data memory load out of range: " + std::to_string(byte_addr));
+        return mem_[idx];
+    }
+
+    void store(uint32_t byte_addr, int32_t val) {
+        uint32_t idx = byte_addr / 4;
+        if (idx >= mem_.size())
+            throw std::out_of_range("Data memory store out of range: " + std::to_string(byte_addr));
+        mem_[idx] = val;
+    }
+
+    // Pre-load data (for test programs)
+    void preload(uint32_t byte_addr, int32_t val) { store(byte_addr, val); }
+
+    void dump(uint32_t from_word = 0, uint32_t count = 16) const;
+
+private:
+    std::vector<int32_t> mem_;
+};

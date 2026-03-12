@@ -1,0 +1,119 @@
+#pragma once
+#include "instruction.h"
+#include "pipeline_regs.h"
+#include "memory.h"
+#include "assembler.h"
+#include <vector>
+#include <string>
+
+// ── Hazard types ─────────────────────────────────────────────────────────────
+enum class HazardType { NONE, DATA_RAW, CONTROL, STRUCTURAL };
+
+// ── Forwarding source ─────────────────────────────────────────────────────────
+enum class ForwardSrc { NONE, EX_MEM, MEM_WB };
+
+// ── Per-cycle statistics ──────────────────────────────────────────────────────
+struct CycleStats {
+    uint64_t cycle        = 0;
+    uint32_t if_pc        = 0;
+    std::string id_instr;
+    std::string ex_instr;
+    std::string mem_instr;
+    std::string wb_instr;
+    bool        stall     = false;
+    bool        flush     = false;
+    ForwardSrc  fwd_a     = ForwardSrc::NONE;
+    ForwardSrc  fwd_b     = ForwardSrc::NONE;
+};
+
+// ── Simulation Statistics ─────────────────────────────────────────────────────
+struct SimStats {
+    uint64_t total_cycles      = 0;
+    uint64_t instructions      = 0;
+    uint64_t stalls            = 0;
+    uint64_t flushes           = 0;
+    uint64_t data_hazards      = 0;
+    uint64_t control_hazards   = 0;
+    uint64_t forwards_ex_mem   = 0;
+    uint64_t forwards_mem_wb   = 0;
+    uint64_t loads             = 0;
+    uint64_t stores            = 0;
+    uint64_t branches          = 0;
+    uint64_t branches_taken    = 0;
+
+    double cpi() const {
+        return instructions > 0 ? (double)total_cycles / instructions : 0.0;
+    }
+    void print() const;
+};
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  5-Stage Pipeline CPU
+//  Stages: IF → ID → EX → MEM → WB
+//  Features:
+//    • Full data forwarding (EX/MEM → EX, MEM/WB → EX)
+//    • Load-use hazard detection (1-cycle stall)
+//    • Branch resolution in EX stage (2-cycle flush on taken)
+//    • Detailed per-cycle trace & statistics
+// ═════════════════════════════════════════════════════════════════════════════
+class Pipeline {
+public:
+    Pipeline(const Assembler::Program& prog,
+             DataMemory& dmem,
+             bool verbose = true);
+
+    // Run until HALT or max_cycles
+    SimStats run(uint64_t max_cycles = 100000);
+
+    // Step one clock cycle
+    bool tick();
+
+    const SimStats& stats() const { return stats_; }
+    const RegisterFile& regfile() const { return regs_; }
+
+private:
+    // ── State ──────────────────────────────────────────────────────────────
+    std::vector<Instruction> imem_;   // instruction memory (decoded)
+    DataMemory&              dmem_;
+    RegisterFile             regs_;
+
+    uint32_t  pc_      = 0;
+    bool      halted_  = false;
+    bool      verbose_ = true;
+    uint64_t  cycle_   = 0;
+
+    // ── Pipeline Latches ───────────────────────────────────────────────────
+    IF_ID_Latch  if_id_;
+    ID_EX_Latch  id_ex_;
+    EX_MEM_Latch ex_mem_;
+    MEM_WB_Latch mem_wb_;
+
+    // ── Control flags (set during hazard detection, used by stages) ────────
+    bool stall_  = false;   // stall IF and ID, insert bubble into EX
+    bool flush_  = false;   // flush IF and ID (branch taken)
+
+    SimStats stats_;
+
+    // ── Stage functions ────────────────────────────────────────────────────
+    void stageWB();
+    void stageMEM();
+    void stageEX();
+    void stageID();
+    void stageIF();
+
+    // ── Hazard detection ───────────────────────────────────────────────────
+    HazardType detectHazard();
+
+    // ── Forwarding ─────────────────────────────────────────────────────────
+    ForwardSrc forwardA();   // forwarding for rs (ALU input A)
+    ForwardSrc forwardB();   // forwarding for rt (ALU input B)
+    int32_t    resolveForward(ForwardSrc src, int32_t original);
+
+    // ── ALU ────────────────────────────────────────────────────────────────
+    int32_t alu(Opcode op, int32_t a, int32_t b);
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+    Instruction fetchDecoded(uint32_t pc) const;
+    void printCycle(const CycleStats& cs) const;
+    void setControlSignals(ID_EX_Latch& latch);
+};

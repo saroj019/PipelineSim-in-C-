@@ -1,0 +1,78 @@
+#pragma once
+#include "instruction.h"
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Pipeline Latches — hold data between stages
+//  Each latch represents the register sitting between two pipeline stages.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// IF/ID latch — between Fetch and Decode
+struct IF_ID_Latch {
+    Instruction instr;
+    uint32_t    pc      = 0;
+    bool        valid   = false;
+    bool        stall   = false;
+
+    void flush() { instr = Instruction{}; valid = false; stall = false; }
+};
+
+// ID/EX latch — between Decode and Execute
+struct ID_EX_Latch {
+    Instruction instr;
+    uint32_t    pc        = 0;
+    bool        valid     = false;
+
+    // Decoded values
+    int32_t  rs_val   = 0;   // value of rs register
+    int32_t  rt_val   = 0;   // value of rt register
+    int32_t  imm      = 0;
+
+    // Destination register (for writeback)
+    int      dst_reg  = 0;
+
+    // Control signals
+    bool     reg_write  = false;
+    bool     mem_read   = false;
+    bool     mem_write  = false;
+    bool     mem_to_reg = false;
+    bool     alu_src    = false;   // use imm instead of rt
+
+    void flush() { *this = ID_EX_Latch{}; }
+};
+
+// EX/MEM latch — between Execute and Memory
+struct EX_MEM_Latch {
+    Instruction instr;
+    uint32_t    pc        = 0;
+    bool        valid     = false;
+
+    int32_t  alu_result = 0;
+    int32_t  rt_val     = 0;   // for SW: data to write
+    int      dst_reg    = 0;
+
+    bool     reg_write  = false;
+    bool     mem_read   = false;
+    bool     mem_write  = false;
+    bool     mem_to_reg = false;
+
+    // Branch/jump outcome
+    bool     branch_taken = false;
+    uint32_t branch_target = 0;
+
+    void flush() { *this = EX_MEM_Latch{}; }
+};
+
+// MEM/WB latch — between Memory and Writeback
+struct MEM_WB_Latch {
+    Instruction instr;
+    bool        valid     = false;
+
+    int32_t  alu_result = 0;
+    int32_t  mem_data   = 0;   // data loaded from memory
+    int      dst_reg    = 0;
+
+    bool     reg_write  = false;
+    bool     mem_to_reg = false;
+
+    void flush() { *this = MEM_WB_Latch{}; }
+};

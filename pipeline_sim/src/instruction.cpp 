@@ -1,0 +1,40 @@
+#include "instruction.h"
+#include <iostream>
+#include <iomanip>
+
+std::string opcodeToStr(Opcode op) {
+    switch (op) {
+        case Opcode::ADD:  return "ADD";
+        case Opcode::SUB:  return "SUB";
+        case Opcode::MUL:  return "MUL";
+        case Opcode::AND:  return "AND";
+        case Opcode::OR:   return "OR";
+        case Opcode::XOR:  return "XOR";
+        case Opcode::SLL:  return "SLL";
+        case Opcode::SRL:  return "SRL";
+        case Opcode::ADDI: return "ADDI";
+        case Opcode::ANDI: return "ANDI";
+        case Opcode::ORI:  return "ORI";
+        case Opcode::LW:   return "LW";
+        case Opcode::SW:   return "SW";
+        case Opcode::BEQ:  return "BEQ";
+        case Opcode::BNE:  return "BNE";
+        case Opcode::BLT:  return "BLT";
+        case Opcode::BGE:  return "BGE";
+        case Opcode::J:    return "J";
+        case Opcode::JAL:  return "JAL";
+        case Opcode::JR:   return "JR";
+        case Opcode::NOP:  return "NOP";
+        case Opcode::HALT: return "HALT";
+    }
+    return "???";
+}
+
+void RegisterFile::dump() const {
+    std::cout << "\n=== Register File ===\n";
+    for (int i = 0; i < NUM_REGS; i++) {
+        std::cout << "  r" << std::setw(2) << i << " = "
+                  << std::setw(10) << regs_[i];
+        if ((i + 1) % 4 == 0) std::cout << "\n";
+    }
+}
